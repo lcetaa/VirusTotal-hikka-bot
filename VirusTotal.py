@@ -8,7 +8,7 @@
 # meta banner: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_banner.png
 # meta pic: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_pic.png
 
-__version__ = (2, 1, 0) #fix Update command
+__version__ = (2, 1, 0) #fix Terminal Error history
 
 # ░█░░░█▀▀░█▀▀░▀█▀░█▀█
 # ░█░░░█░░░█▀▀░░█░░█▀█
@@ -821,7 +821,7 @@ class VirusTotalMod(loader.Module):
     def _load_history(self):
         self.history=[]
         for i in self._db.get(__name__,'history',[]):
-            try:self.history.append(HistoryEntry(item_id=i['item_id'],timestamp=datetime.fromisoformat(i['timestamp']),scan_type=i['scan_type'],name=i.get('name'),url=i.get('url'),as_owner=i.get('as_owner'),country_code=i.get('country_code'),stats=ScanStats(**i.get('stats',{})),raw_result=i.get('raw_result',{})))
+            try:self.history.append(HistoryEntry(item_id=i['item_id'],timestamp=datetime.fromisoformat(i['timestamp']),scan_type=i['scan_type'],name=i.get('name'),url=i.get('url'),as_owner=i.get('as_owner'),country_code=i.get('country_code'),stats=ScanStats(**{k:v for k,v in (i.get('stats') or {}).items() if k in ('malicious','suspicious','harmless','undetected')}),raw_result=i.get('raw_result',{})))
             except Exception as e:self._log_err("Failed to load history entry",e,level='warning')
 
     async def client_ready(self,client,db):
@@ -909,8 +909,7 @@ class VirusTotalMod(loader.Module):
                                 'malicious': e.stats.malicious,
                                 'suspicious': e.stats.suspicious,
                                 'harmless': e.stats.harmless,
-                                'undetected': e.stats.undetected,
-                                'total': e.stats.total
+                                'undetected': e.stats.undetected
                             },
                             'raw_result': getattr(e, 'raw_result', None)
                         } for e in self.history

@@ -8,7 +8,7 @@
 # meta banner: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_banner.png
 # meta pic: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_pic.png
 
-__version__ = (2, 1, 0) #fix Terminal Error history
+__version__ = (2, 1, 1) #rich UI, inline buttons and custom emojis
 
 # ░█░░░█▀▀░█▀▀░▀█▀░█▀█
 # ░█░░░█░░░█▀▀░░█░░█▀█
@@ -144,7 +144,7 @@ class VirusTotalMod(loader.Module):
         "comments_title":"Community comments",
         "comments_total":"Total: {} comments",
         "no_comments":"No comments for this item yet",
-        "comment_votes":"👍 {} 👎 {}",
+        "comment_votes":"<emoji document_id=6023940002008799618>👍</emoji> {} <emoji document_id=6021852682262682598>👎</emoji> {}",
         "quota_short":"⚠️ API quota used up",
         "quota_title":"API Keys",
         "quota_active_keys":"Keys",
@@ -166,6 +166,8 @@ class VirusTotalMod(loader.Module):
         "review_posted":"Review posted: {}",
         "review_failed":"Review error: {}",
         "review_empty":"Review text cannot be empty",
+        "review_send_hint":"Send your review text as a normal message in this chat.",
+        "review_posting":"Posting review...",
         "delete_short":"delete",
         "you":"you",
         "comment_deleted":"Comment deleted",
@@ -174,8 +176,8 @@ class VirusTotalMod(loader.Module):
         "upd_done":"VirusTotal updated successfully!",
         "upd_none":"You already have the latest version.",
         "upd_none_force":"You already have the latest version. Update anyway?",
-        "upd_force_btn":"↻ Update anyway",
-        "upd_cancel_btn":"✖ Cancel",
+        "upd_force_btn":"Update anyway",
+        "upd_cancel_btn":"Cancel",
         "upd_fail":"Update failed. Check the logs.",
         "upd_fetch_fail":"Could not reach the update source. Try again later.",
         "upd_busy":"An update check/install is already running in the background. Try again in a bit.",
@@ -185,7 +187,7 @@ class VirusTotalMod(loader.Module):
         "try_hash_search":"You can try to find this file in the VirusTotal database by hash — if someone has already scanned it before, the result will appear instantly.",
         "downloading_for_hash":"Downloading to calculate hash...",
         "not_in_vt_db":"File not found in VirusTotal database",
-        "search_in_vt":"🔍 Search in VirusTotal",
+        "search_in_vt":"Search in VirusTotal",
         "no_search_results":"No results found for: {}",
         "size_limit_hint":"limit 32 MB",
     }
@@ -272,7 +274,7 @@ class VirusTotalMod(loader.Module):
         "comments_title":"Комментарии сообщества",
         "comments_total":"Всего: {} коммент.",
         "no_comments":"Комментарии отсутствуют",
-        "comment_votes":"👍 {} 👎 {}",
+        "comment_votes":"<emoji document_id=6023940002008799618>👍</emoji> {} <emoji document_id=6021852682262682598>👎</emoji> {}",
         "quota_short":"⚠️ Лимит API исчерпан",
         "quota_title":"API ключи",
         "quota_active_keys":"Ключи",
@@ -294,6 +296,8 @@ class VirusTotalMod(loader.Module):
         "review_posted":"Отзыв опубликован: {}",
         "review_failed":"Ошибка отзыва: {}",
         "review_empty":"Текст отзыва не может быть пустым",
+        "review_send_hint":"Отправьте текст отзыва обычным сообщением в этот чат.",
+        "review_posting":"Публикую отзыв...",
         "delete_short":"удалить",
         "you":"вы",
         "comment_deleted":"Комментарий удалён",
@@ -302,8 +306,8 @@ class VirusTotalMod(loader.Module):
         "upd_done":"VirusTotal успешно обновлён!",
         "upd_none":"У вас уже последняя версия.",
         "upd_none_force":"У вас уже последняя версия. Обновить всё равно?",
-        "upd_force_btn":"↻ Обновить всё равно",
-        "upd_cancel_btn":"✖ Отмена",
+        "upd_force_btn":"Обновить всё равно",
+        "upd_cancel_btn":"Отмена",
         "upd_fail":"Обновление не удалось. Смотрите логи.",
         "upd_fetch_fail":"Не удалось достучаться до источника обновления. Попробуйте позже.",
         "upd_busy":"Проверка/установка обновления уже выполняется в фоне. Попробуйте чуть позже.",
@@ -313,7 +317,7 @@ class VirusTotalMod(loader.Module):
         "try_hash_search":"Можно попробовать найти этот файл в базе VirusTotal по хешу — если кто-то уже сканировал его раньше, результат появится мгновенно.",
         "downloading_for_hash":"Скачиваю для вычисления хеша...",
         "not_in_vt_db":"Файл не найден в базе VirusTotal",
-        "search_in_vt":"🔍 Искать в базе VirusTotal",
+        "search_in_vt":"Искать в базе VirusTotal",
         "no_search_results":"Ничего не найдено по запросу: {}",
         "size_limit_hint":"лимит 32 МБ",
     }
@@ -348,30 +352,32 @@ class VirusTotalMod(loader.Module):
         self._timeout=aiohttp.ClientTimeout(total=30)
         self._connector=aiohttp.TCPConnector(limit=20)
         self._update_lock=asyncio.Lock()
+        self._inline_caps=None
+        self._pending_reviews={}
 
     def _emoji(self,name:str,premium:bool=True)->str:
         emojis={
-            'file':('<emoji document_id=5915834902074364776>☁️</emoji>','☁️'),
-            'url':('<emoji document_id=5271604874419647061>🔗</emoji>','🔗'),
-            'size':('<emoji document_id=5784891605601225888>📦</emoji>','📦'),
-            'time':('<emoji document_id=5382194935057372936>⏱️</emoji>','⏱️'),
-            'engines':('<emoji document_id=5195033767969839232>🚀</emoji>','🚀'),
-            'scans':('<emoji document_id=5444965061749644170>👥</emoji>','👥'),
+            'file':('<emoji document_id=5280867942056108177>☁️</emoji>','☁️'),
+            'url':('<emoji document_id=5902449142575141204>🔗</emoji>','🔗'),
+            'size':('<emoji document_id=5257965810634202885>📦</emoji>','📦'),
+            'time':('<emoji document_id=5807427071370075099>⏱</emoji>','⏱'),
+            'engines':('<emoji document_id=6041705726206808304>🚀</emoji>','🚀'),
+            'scans':('<emoji document_id=5292108859312196412>👨‍💻</emoji>','👨‍💻'),
             'progress':('<emoji document_id=5386367538735104399>⏳</emoji>','⏳'),
             'refresh':('<emoji document_id=5818740758257077530>🔄</emoji>','🔄'),
-            'stats':('<emoji document_id=5231200819986047254>📊</emoji>','📊'),
-            'shield':('<emoji document_id=5251203410396458957>🛡</emoji>','🛡'),
-            'check':('<emoji document_id=5231012545799666522>🔍</emoji>','🔍'),
-            'success':('<emoji document_id=5206607081334906820>✅️</emoji>','✅'),
-            'error':('<emoji document_id=5210952531676504517>❌️</emoji>','❌'),
+            'stats':('<emoji document_id=5257965810634202885>📊</emoji>','📊'),
+            'shield':('<emoji document_id=5902016123972358349>🛡</emoji>','🛡'),
+            'check':('<emoji document_id=5257965810634202885>🔍</emoji>','🔍'),
+            'success':('<emoji document_id=5206607081334906820>✔️</emoji>','✔️'),
+            'error':('<emoji document_id=5210952531676504517>❌</emoji>','❌'),
             'warning':('<emoji document_id=5447644880824181073>⚠️</emoji>','⚠️'),
             'danger':('<emoji document_id=5260293700088511294>⛔️</emoji>','⛔'),
-            'skull':('<emoji document_id=5370842086658546991>☠️</emoji>','☠️'),
+            'skull':('<emoji document_id=5366083181290227370>☠️</emoji>','☠️'),
             'history':('<emoji document_id=5197269100878907942>📋</emoji>','📋'),
             'pages':('<emoji document_id=5253742260054409879>📄</emoji>','📄'),
-            'hash':('<emoji document_id=5343824560523322473>🔢</emoji>','🔢'),
+            'hash':('<emoji document_id=6021344660646009373>🛃</emoji>','🛃'),
             'upload':('<emoji document_id=5406745015365943482>⬇️</emoji>','⬇️'),
-            'globe':('<emoji document_id=5447410659077661506>🌐</emoji>','🌐'),
+            'globe':('<emoji document_id=5352830479877843657>🌐</emoji>','🌐'),
             'chart':('<emoji document_id=5244837092042750681>📈</emoji>','📈'),
             'forbidden':('<emoji document_id=5240241223632954241>🚫</emoji>','🚫'),
             'trash':('<emoji document_id=5445267414562389170>🗑</emoji>','🗑'),
@@ -393,9 +399,7 @@ class VirusTotalMod(loader.Module):
         return emojis[name][0] if premium else emojis[name][1]
 
     def _country_flag(self,country_code:str)->str:
-        if not country_code or len(country_code)!=2:return '🏳️'
-        base=127462
-        return chr(base+(ord(country_code[0].upper())-ord('A')))+chr(base+(ord(country_code[1].upper())-ord('A')))
+        return '<emoji document_id=5397730656400714154>🏳️</emoji>'
 
     def _format_size(self,size:int)->str:
         units=[self.strings('bytes'),self.strings('kb'),self.strings('mb'),self.strings('gb')]
@@ -805,12 +809,308 @@ class VirusTotalMod(loader.Module):
             vt_url=f"https://www.virustotal.com/gui/url/{item_id}"
         return "\n".join(info),vt_url,stats
 
+    def _result_info_summary(self,scan_type:str,item_id:str,**kwargs)->str:
+        url=str(kwargs.get('url') or '')
+        if scan_type=='file':
+            is_hash=kwargs.get('is_hash',False)
+            raw_name=str(kwargs.get('name') or f"{item_id[:16]}...")
+            short_name=raw_name[:28]+('...' if len(raw_name)>28 else '')
+            lbl=self.strings('hash') if is_hash else self.strings('file')
+            return f"{self._emoji('hash' if is_hash else 'file')} {lbl}: {html.escape(short_name)}"
+        if scan_type=='ip':
+            return f"{self._emoji('globe')} {self.strings('ip_address')}: {html.escape(url or item_id)}"
+        if scan_type=='domain':
+            return f"{self._emoji('globe')} {self.strings('domain')}: {html.escape(str(item_id))}"
+        dom=urlparse(url).netloc if url else ''
+        short_u=(dom or url or item_id)
+        short_u=short_u[:28]+('...' if len(short_u)>28 else '')
+        return f"{self._emoji('url')} {self.strings('url')}: {html.escape(short_u)}"
+
+    _btn_icons={
+        'link':('5271604874419647061','🔗'),
+        'comment':('5443038326535759644','💬'),
+        'review':('5253742260054409879','📄'),
+        'history':('5197269100878907942','📋'),
+        'trash':('5445267414562389170','🗑'),
+        'refresh':('5818740758257077530','🔄'),
+        'check':('5231012545799666522','🔍'),
+        'success':('5206607081334906820','✅'),
+        'cancel':('5240241223632954241','🚫'),
+    }
+
+    def _detect_inline_caps(self)->dict:
+        if getattr(self,'_inline_caps',None) is not None:
+            return self._inline_caps
+        caps={'form_rich_message':False,'icon_key':'emoji_id'}
+        try:
+            import inspect,sys
+            form_fn=getattr(getattr(self,'inline',None),'form',None)
+            if form_fn:
+                params=inspect.signature(form_fn).parameters
+                caps['form_rich_message']='rich_message' in params
+            for mname,mod in list(sys.modules.items()):
+                if mod and mname.endswith('inline.utils') and ('heroku' in mname or 'hikka' in mname):
+                    try:
+                        src=inspect.getsource(mod)
+                        for key in ('emoji_id','icon_custom_emoji_id','custom_emoji_id'):
+                            if f'"{key}"' in src or f"'{key}'" in src:
+                                caps['icon_key']=key
+                                break
+                    except Exception:
+                        pass
+        except Exception as e:
+            logger.debug("Inline caps detection failed: %s",e)
+        self._inline_caps=caps
+        return caps
+
+    def _btn(self,text:str,icon:Optional[str]=None,style:Optional[str]=None,**kwargs)->dict:
+        caps=self._detect_inline_caps()
+        btn={"text":text,**kwargs}
+        if icon and icon in self._btn_icons:
+            eid,ch=self._btn_icons[icon]
+            btn[caps['icon_key']]=eid
+            btn["_rich_icon_id"]=eid
+            btn["_rich_icon_ch"]=ch
+        if style:
+            btn["style"]=style
+            if style=="primary":
+                btn["_rich_style"]="primary"
+        return btn
+
+    def _clean_markup(self,reply_markup):
+        if not reply_markup:return None
+        return [[{k:v for k,v in b.items() if not k.startswith('_rich_')} for b in row] for row in reply_markup if row]
+
+    def _register_cb(self,ob:dict)->Optional[str]:
+        cmap=getattr(getattr(self,'inline',None),'_custom_map',None)
+        if not isinstance(cmap,dict):return None
+        cb_id=ob.get('_callback_data') or utils.rand(30)
+        cmap[cb_id]={
+            'handler':ob['callback'],
+            'always_allow':ob.get('always_allow',[]) or [],
+            'args':ob.get('args',()),
+            'kwargs':ob.get('kwargs',{}),
+            'force_me':ob.get('force_me',False),
+            'disable_security':ob.get('disable_security',False),
+        }
+        return cb_id
+
+    def _extract_switch_query(self,ob:dict)->Optional[Tuple[str,str]]:
+        clean_b={k:v for k,v in ob.items() if not k.startswith('_rich_')}
+        inline=getattr(self,'inline',None)
+        if not inline:return None
+        gen=getattr(inline,'generate_markup',None) or getattr(inline,'_generate_markup',None)
+        if not gen:return None
+        candidates=[clean_b]
+        norm=getattr(inline,'_normalize_markup',None) or getattr(inline,'_validate_markup',None)
+        if callable(norm):
+            try:
+                nv=norm([[dict(clean_b)]])
+                if isinstance(nv,list) and nv and isinstance(nv[0],list) and nv[0]:
+                    candidates.insert(0,dict(nv[0][0]))
+            except Exception:
+                pass
+        with_sq=dict(clean_b)
+        with_sq.setdefault('_switch_query',utils.rand(10))
+        with_sq.setdefault('_callback_data',utils.rand(30))
+        candidates.append(with_sq)
+        import inspect
+        try:
+            gparams=inspect.signature(gen).parameters
+        except Exception:
+            gparams={}
+        for cand in candidates:
+            try:
+                kw={'setup_callbacks':True} if 'setup_callbacks' in gparams else {}
+                mk=gen([[cand]],**kw)
+            except Exception:
+                continue
+            if not mk:continue
+            if hasattr(mk,'inline_keyboard'):kb_rows=mk.inline_keyboard
+            elif hasattr(mk,'rows'):kb_rows=[getattr(r,'buttons',r) for r in mk.rows]
+            elif isinstance(mk,(list,tuple)):kb_rows=[getattr(r,'buttons',r) for r in mk]
+            else:continue
+            if not kb_rows or not kb_rows[0]:continue
+            kb_btn=kb_rows[0][0]
+            raw=getattr(kb_btn,'button',kb_btn)
+            for obj in (kb_btn,raw):
+                if isinstance(obj,dict):
+                    if obj.get('switch_inline_query_current_chat') is not None:
+                        return 'switch_inline_query_current_chat',str(obj['switch_inline_query_current_chat'])
+                    if obj.get('switch_inline_query') is not None:
+                        return 'switch_inline_query',str(obj['switch_inline_query'])
+                    if obj.get('query') is not None:
+                        return ('switch_inline_query_current_chat' if obj.get('same_peer') else 'switch_inline_query'),str(obj['query'])
+                else:
+                    sw_cur=getattr(obj,'switch_inline_query_current_chat',None)
+                    if sw_cur is not None:
+                        return 'switch_inline_query_current_chat',str(sw_cur)
+                    sw_any=getattr(obj,'switch_inline_query',None)
+                    if sw_any is not None:
+                        return 'switch_inline_query',str(sw_any)
+                    qval=getattr(obj,'query',None)
+                    if qval is not None:
+                        return ('switch_inline_query_current_chat' if getattr(obj,'same_peer',False) else 'switch_inline_query'),str(qval)
+        return None
+
+    def _compile_rich_buttons(self,reply_markup):
+        if not reply_markup:return []
+        compiled=[]
+        for row in reply_markup:
+            if not row:continue
+            crow=[]
+            for ob in row:
+                text=str(ob.get('text') or '')
+                icon_id=ob.get('_rich_icon_id') or ''
+                icon_ch=ob.get('_rich_icon_ch') or ''
+                style=ob.get('_rich_style') or ''
+                if 'url' in ob and ob['url']:
+                    kind,val='url',str(ob['url'])
+                elif 'callback' in ob:
+                    cb_id=self._register_cb(ob)
+                    if not cb_id:return None
+                    kind,val='callback_data',cb_id
+                elif 'input' in ob:
+                    sw=self._extract_switch_query(ob)
+                    if sw:
+                        kind,val=sw
+                    else:
+                        clean_inp={k:v for k,v in ob.items() if not k.startswith('_rich_')}
+                        prompt_txt=str(ob.get('input') or text)
+                        async def _open_input_cb(call,_btn=clean_inp,_pt=prompt_txt):
+                            try:await call.answer()
+                            except Exception:pass
+                            await call.edit(text=f"<b>{self._emoji('comment')} {html.escape(_pt)}</b>",reply_markup=[[_btn]])
+                        cb_id=self._register_cb({'callback':_open_input_cb})
+                        if not cb_id:return None
+                        kind,val='callback_data',cb_id
+                else:
+                    return None
+                crow.append({'text':text,'icon_id':icon_id,'icon_ch':icon_ch,'style':style,'kind':kind,'val':val,'orig':ob})
+            if crow:compiled.append(crow)
+        return compiled
+
+    def _render_rich_buttons(self,compiled_rows,premium:bool=True,sw_type:str='switch_inline_query_current_chat',allow_style:bool=True)->str:
+        if not compiled_rows:return ''
+        out=[]
+        for row in compiled_rows:
+            btns=[]
+            for b in row:
+                txt=html.escape(b['text'],quote=False)
+                if premium and b['icon_id']:
+                    label=f'<tg-emoji emoji-id="{b["icon_id"]}">{b["icon_ch"]}</tg-emoji> {txt}'
+                elif b['icon_ch']:
+                    label=f'{b["icon_ch"]} {txt}'
+                else:
+                    label=txt
+                st=f' style="{b["style"]}"' if (allow_style and b['style']) else ''
+                k,v=b['kind'],html.escape(b['val'],quote=True)
+                if k=='url':
+                    attrs=f' type="url" url="{v}"'
+                elif k=='callback_data':
+                    attrs=f' type="callback_data" data="{v}"'
+                elif k=='switch_inline_query_current_chat':
+                    attrs=f' type="{sw_type}" query="{v}"'
+                else:
+                    attrs=f' type="switch_inline_query" query="{v}"'
+                btns.append(f'<tg-button{attrs}{st}>{label}</tg-button>')
+            out.append('<tg-button-row>'+''.join(btns)+'</tg-button-row>')
+        return '\n'.join(out)
+
+    def _to_rich_html(self,text:str,buttons_html:str='',premium:bool=True,raw_rich:bool=False)->str:
+        body=text
+        if premium:
+            body=re.sub(r'<emoji\s+document_id\s*=\s*"?(\d+)"?\s*>',r'<tg-emoji emoji-id="\1">',body,flags=re.IGNORECASE)
+            body=re.sub(r'</emoji\s*>','</tg-emoji>',body,flags=re.IGNORECASE)
+        else:
+            body=re.sub(r'<emoji[^>]*>(.*?)</emoji>',r'\1',body,flags=re.S|re.IGNORECASE)
+            body=re.sub(r'<tg-emoji[^>]*>(.*?)</tg-emoji>',r'\1',body,flags=re.S|re.IGNORECASE)
+        if not raw_rich:
+            body=body.replace('\r\n','\n').replace('\n','<br>')
+            body=re.sub(r'(<blockquote[^>]*>)(?:<br>)+',r'\1',body)
+            body=re.sub(r'(?:<br>)+(</blockquote>)',r'\1',body)
+            body=re.sub(r'(</blockquote>)(?:<br>)+(<blockquote)',r'\1\2',body)
+            body=re.sub(r'(?:<br>)+$','',body)
+        else:
+            body=body.strip()
+        if buttons_html:
+            body=f'{body}\n{buttons_html}'
+        return body
+
+    def _rich_candidates(self,text:str,compiled_rows,rich_text:Optional[str]=None)->list:
+        seen_html=set()
+        candidates=[]
+        variants=(
+            (True,'switch_inline_query_current_chat',True),
+            (True,'switch_inline_query',True),
+            (False,'switch_inline_query_current_chat',True),
+            (False,'switch_inline_query',False),
+        )
+        sources=[(rich_text,True),(text,False)] if rich_text else [(text,False)]
+        for src,is_raw in sources:
+            for prem,sw_t,allow_st in variants:
+                bhtml=self._render_rich_buttons(compiled_rows,premium=prem,sw_type=sw_t,allow_style=allow_st)
+                rhtml=self._to_rich_html(src,bhtml,premium=prem,raw_rich=is_raw)
+                if rhtml not in seen_html:
+                    seen_html.add(rhtml)
+                    candidates.append(rhtml)
+        return candidates
+
+    async def _send_form(self,text:str,message,reply_markup=None,ttl:int=300,rich_text:Optional[str]=None):
+        caps=self._detect_inline_caps()
+        clean=self._clean_markup(reply_markup)
+        if caps['form_rich_message']:
+            compiled=self._compile_rich_buttons(reply_markup) if reply_markup else []
+            if compiled is not None:
+                last_err=None
+                for rhtml in self._rich_candidates(text,compiled,rich_text=rich_text):
+                    try:
+                        res=await self.inline.form(text=text,message=message,rich_message=rhtml,reply_markup=None,ttl=ttl)
+                        if res:return res
+                    except Exception as e:
+                        last_err=e
+                if last_err:
+                    logger.warning("Rich form failed, falling back to regular form: %s",last_err)
+        return await self.inline.form(text=text,message=message,reply_markup=clean,ttl=ttl)
+
+    async def _edit_form(self,call,text:str,reply_markup=None,rich_text:Optional[str]=None):
+        cname=type(call).__name__
+        is_inline=hasattr(call,'inline_message_id') or 'Inline' in cname or 'BotMessage' in cname
+        if not is_inline:
+            return await call.edit(text=text)
+        caps=self._detect_inline_caps()
+        clean=self._clean_markup(reply_markup)
+        if caps['form_rich_message']:
+            compiled=self._compile_rich_buttons(reply_markup) if reply_markup else []
+            if compiled is not None:
+                bot_obj=getattr(getattr(self,'inline',None),'bot',None)
+                imid=getattr(call,'inline_message_id',None)
+                last_err=None
+                for rhtml in self._rich_candidates(text,compiled,rich_text=rich_text):
+                    if bot_obj and imid and hasattr(bot_obj,'edit_rich_message'):
+                        try:
+                            await bot_obj.edit_rich_message(rhtml,inline_message_id=imid,reply_markup=None)
+                            return call
+                        except Exception as e:
+                            last_err=e
+                    try:
+                        res=await call.edit(text=text,rich_message=rhtml,reply_markup=None)
+                        if res is not False:return res
+                    except Exception as e:
+                        last_err=e
+                if last_err:
+                    logger.warning("Rich edit failed, falling back to regular edit: %s",last_err)
+        return await call.edit(text=text,reply_markup=clean)
+
     def _result_buttons(self,vt_url:str,msg_id:int,scan_type:str=''):
-        row1=[{"text":f"{self._emoji('link',False)} {self.strings('view_report')}","url":vt_url},{"text":f"{self._emoji('check',False)} {self.strings('comments')}","callback":self._comments_cb,"args":(msg_id,)}]
-        row2=[]
-        row2.append({"text":f"{self._emoji('check',False)} {self.strings('write_review')}","input":self.strings('review_prompt'),"handler":self._write_review_input,"args":(msg_id,)})
-        row2.append({"text":f"{self._emoji('history',False)} {self.strings('history')}","callback":self._history_cb,"args":(1,msg_id)})
-        return[row1,row2]
+        return[
+            [self._btn(self.strings('view_report'),icon='link',style='primary',url=vt_url)],
+            [
+                self._btn(self.strings('comments'),icon='comment',callback=self._comments_cb,args=(msg_id,)),
+                self._btn(self.strings('write_review'),icon='review',callback=self._review_prompt_cb,args=(msg_id,)),
+            ],
+            [self._btn(self.strings('history'),icon='history',callback=self._history_cb,args=(1,msg_id))],
+        ]
 
     def _save_to_history(self,entry:HistoryEntry):
         if not self.config['save_history']:return
@@ -827,6 +1127,8 @@ class VirusTotalMod(loader.Module):
     async def client_ready(self,client,db):
         self._client=client
         self._db=db
+        self._inline_caps=None
+        self._pending_reviews={}
         self._refresh_api_keys()
         if self.api_keys:logger.info(f"Loaded {len(self.api_keys)} API key(s)")
         else:logger.warning("No API keys loaded from config!")
@@ -855,6 +1157,7 @@ class VirusTotalMod(loader.Module):
         if self._session and not self._session.closed:await self._session.close()
         self._result_cache.clear()
         self._comments_cache.clear()
+        self._pending_reviews.clear()
 
     async def _comments_cleanup_loop(self):
         while True:
@@ -868,7 +1171,7 @@ class VirusTotalMod(loader.Module):
         while True:
             await asyncio.sleep(self.config['cleanup_interval'])
             t=time.time()
-            expired=[k for k,(_,_,ts) in self._result_cache.items() if t-ts>self._cache_ttl]
+            expired=[k for k,v in self._result_cache.items() if t-v[2]>self._cache_ttl]
             for k in expired:
                 self._result_cache.pop(k,None)
             module_data = self._db[__name__] if __name__ in self._db else {}
@@ -936,19 +1239,42 @@ class VirusTotalMod(loader.Module):
                f"⚠️<code>{stats.suspicious}/{stats.total} ({round(stats.suspicious/total*100,1)}%)│{self.strings('suspicious')}</code>\n"
                f"{self._emoji('success')}<code>{stats.harmless}/{stats.total} ({round(stats.harmless/total*100,1)}%)│{self.strings('harmless')}</code>\n"
                f"👁️<code>{stats.undetected}/{stats.total} ({round(stats.undetected/total*100,1)}%)│{self.strings('undetected')}</code></blockquote>")
+            info_summary=self._result_info_summary(scan_type,item_id,**kwargs)
+            info_html=info.replace('\n','<br>')
+            em_mal='<emoji document_id=5287372146039861774>🚫</emoji>'
+            em_sus='<emoji document_id=6021695967495985085>⚠️</emoji>'
+            em_har='<emoji document_id=6019175208240289774>✔️</emoji>'
+            em_und='<emoji document_id=6037397706505195857>👁️</emoji>'
+            em_chart='<emoji document_id=5258391025281408576>📈</emoji>'
+            res_html=(
+                f"{em_mal} <code>{stats.malicious}/{stats.total} ({round(stats.malicious/total*100,1)}%) │ {self.strings('malicious')}</code><br>"
+                f"{em_sus} <code>{stats.suspicious}/{stats.total} ({round(stats.suspicious/total*100,1)}%) │ {self.strings('suspicious')}</code><br>"
+                f"{em_har} <code>{stats.harmless}/{stats.total} ({round(stats.harmless/total*100,1)}%) │ {self.strings('harmless')}</code><br>"
+                f"{em_und} <code>{stats.undetected}/{stats.total} ({round(stats.undetected/total*100,1)}%) │ {self.strings('undetected')}</code>"
+            )
+            rich_t=(
+                f"<p><b>{self._emoji('shield')} {self.strings('results_title')}</b><br>━━━━━━━━━━━━━━━━━━━</p>\n"
+                f"<details><summary>{info_summary}</summary><p>{info_html}</p></details>\n"
+                f"<table bordered>"
+                f"<tr><td>{se} <b>{self.strings('status')}</b></td><td>{self.strings(sk)} ({safe}% {self.strings('safe')})</td></tr>"
+                f"<tr><td>{se} <b>{self.strings('threats')}</b></td><td>{stats.malicious} {self.strings('detected')}</td></tr>"
+                f"</table>\n"
+                f"<details><summary>{em_chart} {self.strings('results')}</summary><p>{res_html}</p></details>"
+            )
             mid=msg.id if hasattr(msg,'id') else id(msg)
-            self._result_cache[mid]=(t,vt_url,time.time())
-            chat_id=getattr(orig_msg,'chat_id',None) if orig_msg is not None else None
+            self._result_cache[mid]=(t,vt_url,time.time(),rich_t)
+            chat_id=kwargs.get('chat_id')
+            if chat_id is None and orig_msg is not None:chat_id=getattr(orig_msg,'chat_id',None)
             if chat_id is None:chat_id=getattr(msg,'chat_id',None)
             disp_name=kwargs.get('history_name') or kwargs.get('name') or kwargs.get('url') or item_id
             disp_name=str(disp_name)
             if len(disp_name)>40:disp_name=disp_name[:40]+'...'
-            self._db.set(__name__,f"result_{mid}",{'text':t,'vt_url':vt_url,'timestamp':time.time(),'raw_result':data,'scan_type':scan_type,'chat_id':chat_id,'name':disp_name})
+            self._db.set(__name__,f"result_{mid}",{'text':t,'rich_text':rich_t,'vt_url':vt_url,'timestamp':time.time(),'raw_result':data,'scan_type':scan_type,'chat_id':chat_id,'name':disp_name})
             form_target=orig_msg if orig_msg is not None else msg
             if hasattr(form_target,'inline_message_id') or (hasattr(form_target,'__class__') and 'InlineCall' in type(form_target).__name__):
-                await form_target.edit(text=t,reply_markup=self._result_buttons(vt_url,mid,scan_type))
+                await self._edit_form(form_target,t,self._result_buttons(vt_url,mid,scan_type),rich_text=rich_t)
             else:
-                await self.inline.form(text=t,message=form_target,reply_markup=self._result_buttons(vt_url,mid,scan_type),ttl=300)
+                await self._send_form(t,form_target,self._result_buttons(vt_url,mid,scan_type),ttl=300,rich_text=rich_t)
         except Exception as e:
             await utils.answer(msg,await self._handle_error(e,"show_results"))
 
@@ -984,7 +1310,7 @@ class VirusTotalMod(loader.Module):
     async def _history_cb(self,call,page:int=1,return_id:Optional[int]=None,query:Optional[str]=None):
         if not self.history:
             t=f"{self._emoji('history_empty')} <b>{self.strings('history_empty')}</b>"
-            if hasattr(call,'inline_message_id'):await call.edit(text=t,reply_markup=None)
+            if hasattr(call,'inline_message_id'):await self._edit_form(call,t,None)
             else:await call.edit(text=t)
             return
             
@@ -997,7 +1323,7 @@ class VirusTotalMod(loader.Module):
             ]
             if not items:
                 t=f"<b>{self._emoji('check')} {self.strings('no_search_results').format(query)}</b>"
-                if hasattr(call,'inline_message_id'):await call.edit(text=t,reply_markup=None)
+                if hasattr(call,'inline_message_id'):await self._edit_form(call,t,None)
                 else:await utils.answer(call, t)
                 return
 
@@ -1007,6 +1333,7 @@ class VirusTotalMod(loader.Module):
         s=(page-1)*HISTORY_PER_PAGE
         e=items[s:s+HISTORY_PER_PAGE]
         l=[f"<b>{self._emoji('history')} {self.strings('history_title')}</b>","━━━━━━━━━━━━━━━━━━━",f"<b>{self._emoji('pages')} {self.strings('entries')} {s+1}-{min(s+HISTORY_PER_PAGE,t)} {self.strings('of')} {t}</b>"]
+        rl=[f"<p><b>{self._emoji('history')} {self.strings('history_title')}</b><br>━━━━━━━━━━━━━━━━━━━<br><b>{self._emoji('pages')} {self.strings('entries')} {s+1}-{min(s+HISTORY_PER_PAGE,t)} {self.strings('of')} {t}</b></p>"]
         for i,en in enumerate(e,1):
             try:
                 if hasattr(en.timestamp, 'timestamp'):
@@ -1022,38 +1349,54 @@ class VirusTotalMod(loader.Module):
             if en.scan_type=='file':
                 n=(en.name or self.strings('unknown'))[:25]+('...' if en.name and len(en.name)>25 else '')
                 b=f"<b>{i}.</b> {self._emoji('file')} <b>{n}</b>\n   {self._emoji('hash')} <code>{en.item_id}</code>\n   {self._emoji('time')} <code>{dt}</code>\n   {se} <code>{en.stats.malicious}/{en.stats.total}</code>"
+                rs=f"<b>{i}.</b> {self._emoji('file')} {html.escape(str(n))} · {se} {en.stats.malicious}/{en.stats.total}"
+                rb=f"{self._emoji('hash')} <code>{html.escape(str(en.item_id))}</code><br>{self._emoji('time')} <code>{dt}</code><br>{se} <code>{en.stats.malicious}/{en.stats.total}</code>"
             elif en.scan_type=='ip':
-                fg=self._country_flag(en.country_code) if en.country_code else '🏳️'
+                fg=self._country_flag(en.country_code)
                 n=en.as_owner or en.name or self.strings('unknown')
                 b=f"<b>{i}.</b> {fg} <b>{n}</b>\n   {self._emoji('url')} <code>{en.url or en.name}</code>\n   {self._emoji('time')} <code>{dt}</code>\n   {se} <code>{en.stats.malicious}/{en.stats.total}</code>"
+                rs=f"<b>{i}.</b> {fg} {html.escape(str(n))} · {se} {en.stats.malicious}/{en.stats.total}"
+                rb=f"{self._emoji('url')} <code>{html.escape(str(en.url or en.name))}</code><br>{self._emoji('time')} <code>{dt}</code><br>{se} <code>{en.stats.malicious}/{en.stats.total}</code>"
             elif en.scan_type=='domain':
-                b=f"<b>{i}.</b> {self._emoji('globe')} <b>{en.name or en.item_id}</b>\n   {self._emoji('url')} <code>{en.item_id}</code>\n   {self._emoji('time')} <code>{dt}</code>\n   {se} <code>{en.stats.malicious}/{en.stats.total}</code>"
+                dn=en.name or en.item_id
+                b=f"<b>{i}.</b> {self._emoji('globe')} <b>{dn}</b>\n   {self._emoji('url')} <code>{en.item_id}</code>\n   {self._emoji('time')} <code>{dt}</code>\n   {se} <code>{en.stats.malicious}/{en.stats.total}</code>"
+                rs=f"<b>{i}.</b> {self._emoji('globe')} {html.escape(str(dn))} · {se} {en.stats.malicious}/{en.stats.total}"
+                rb=f"{self._emoji('url')} <code>{html.escape(str(en.item_id))}</code><br>{self._emoji('time')} <code>{dt}</code><br>{se} <code>{en.stats.malicious}/{en.stats.total}</code>"
             else:
+                d=(urlparse(en.url).netloc if en.url else '') or en.name or self.strings('unknown')
                 b=f"<b>{i}.</b> {self._emoji('globe')} <b>{d}</b>\n   {self._emoji('url')} <code>{en.url or self.strings('unknown')}</code>\n   {self._emoji('time')} <code>{dt}</code>\n   {se} <code>{en.stats.malicious}/{en.stats.total}</code>"
+                rs=f"<b>{i}.</b> {self._emoji('globe')} {html.escape(str(d))} · {se} {en.stats.malicious}/{en.stats.total}"
+                rb=f"{self._emoji('url')} <code>{html.escape(str(en.url or self.strings('unknown')))}</code><br>{self._emoji('time')} <code>{dt}</code><br>{se} <code>{en.stats.malicious}/{en.stats.total}</code>"
             l.append(f"<blockquote expandable>{b}</blockquote>")
+            rl.append(f"<details><summary>{rs}</summary><p>{rb}</p></details>")
         l.append(f"\n<b>{self.strings('history_entries')}: {t}/{self.config['max_history_items']}</b>")
+        rl.append(f"<p><b>{self.strings('history_entries')}: {t}/{self.config['max_history_items']}</b></p>")
         txt='\n'.join(l)
+        rich_txt='\n'.join(rl)
         btns=[]
         nav=[]
-        if page>1:nav.append({"text":f"{self._emoji('left_arrow',False)} {self.strings('prev_page')}","callback":self._history_cb,"args":(page-1,return_id,query)})
-        if page<p:nav.append({"text":f"{self.strings('next_page')} {self._emoji('right_arrow',False)}","callback":self._history_cb,"args":(page+1,return_id,query)})
+        if page>1:nav.append(self._btn(f"← {self.strings('prev_page')}",callback=self._history_cb,args=(page-1,return_id,query)))
+        if page<p:nav.append(self._btn(f"{self.strings('next_page')} →",callback=self._history_cb,args=(page+1,return_id,query)))
         if nav:btns.append(nav)
-        a=[{"text":f"{self._emoji('trash',False)} {self.strings('clear_history')}","callback":self._clear_confirm_cb},{"text":f"{self._emoji('refresh',False)} {self.strings('refresh')}","callback":self._history_cb,"args":(page,return_id,query)}]
-        if return_id:a.append({"text":f"{self._emoji('back_arrow',False)} {self.strings('back_to_results')}","callback":self._return_cb,"args":(return_id,)})
-        btns.append(a)
-        if hasattr(call,'inline_message_id'):await call.edit(text=txt,reply_markup=btns)
-        else:await self.inline.form(text=txt,message=call,reply_markup=btns,ttl=300)
+        btns.append([
+            self._btn(self.strings('refresh'),icon='refresh',callback=self._history_cb,args=(page,return_id,query)),
+            self._btn(self.strings('clear_history'),icon='trash',style='danger',callback=self._clear_confirm_cb),
+        ])
+        if return_id:
+            btns.append([self._btn(f"← {self.strings('back_to_results')}",callback=self._return_cb,args=(return_id,))])
+        if hasattr(call,'inline_message_id'):await self._edit_form(call,txt,btns,rich_text=rich_txt)
+        else:await self._send_form(txt,call,btns,ttl=300,rich_text=rich_txt)
 
     async def _clear_confirm_cb(self,call):
         if not self.history:return await call.answer(self.strings('history_empty'),show_alert=True)
         t=f"<b>{self._emoji('warning')} {self.strings('confirm_clear')}</b>\n━━━━━━━━━━━━━━━━━━━\n\n<blockquote expandable>{self.strings('clear_history_confirm')}\n<b>{self.strings('entries')}: {len(self.history)}</b></blockquote>"
-        await call.edit(text=t,reply_markup=[[{"text":f"{self._emoji('success',False)} {self.strings('yes_clear')}","callback":self._clear_cb},{"text":self.strings('cancel'),"callback":self._cancel_cb}]])
+        await self._edit_form(call,t,[[self._btn(self.strings('yes_clear'),icon='trash',style='danger',callback=self._clear_cb),self._btn(self.strings('cancel'),icon='cancel',callback=self._cancel_cb)]])
 
     async def _clear_cb(self,call):
         c=len(self.history)
         self.history.clear()
         self._db.set(__name__,'history',[])
-        await call.edit(text=f"<b>{self._emoji('success')} {self.strings('history_cleared')}! {self.strings('deleted_entries')}: {c}</b>",reply_markup=None)
+        await self._edit_form(call,f"<b>{self._emoji('success')} {self.strings('history_cleared')}! {self.strings('deleted_entries')}: {c}</b>",None)
 
     async def _cancel_cb(self,call):await self._history_cb(call,1)
 
@@ -1075,8 +1418,11 @@ class VirusTotalMod(loader.Module):
         shown_to=offset+len(comments)
         lines=[f"<b>{self._emoji('check')} {self.strings('comments_title')}</b>","━━━━━━━━━━━━━━━━━━━"]
         total_count=(resp or {}).get('meta',{}).get('count')
+        head_r=f"<b>{self._emoji('check')} {self.strings('comments_title')}</b><br>━━━━━━━━━━━━━━━━━━━"
         if total_count is not None:
             lines.append(f"<i>{self.strings('comments_total').format(total_count)}</i>")
+            head_r+=f"<br><i>{self.strings('comments_total').format(total_count)}</i>"
+        rlines=[f"<p>{head_r}</p>"]
         for i,c in enumerate(comments,offset+1):
             attrs=c.get('attributes',{})
             text=html.escape((attrs.get('text') or '').strip())
@@ -1091,27 +1437,31 @@ class VirusTotalMod(loader.Module):
             vote_str=self.strings('comment_votes').format(c_pos,c_neg)
             mark=f" <i>({self.strings('you')})</i>" if own_id and c.get('id')==own_id else ""
             lines.append(f"<blockquote expandable><b>{i}.{mark} {meta}</b>\n{text}\n{vote_str}</blockquote>")
+            r_text=text.replace('\r\n','\n').replace('\n','<br>')
+            rlines.append(f"<details><summary><b>{i}.{mark} {meta}</b></summary><p>{r_text}<br>{vote_str}</p></details>")
         votes_line=self.strings('comment_votes').format(pos,neg)
         lines.append(f"\n<b>{votes_line}</b>")
+        rlines.append(f"<p><b>{votes_line}</b></p>")
         txt='\n'.join(lines)
+        rich_txt='\n'.join(rlines)
         next_cursor=(resp or {}).get('meta',{}).get('cursor')
         nav=[]
         if history:
             prev_cursor=history[-1]
             new_history=history[:-1]
-            nav.append({"text":f"{self._emoji('left_arrow',False)} {self.strings('prev_page')}","callback":self._comments_cb,"args":(msg_id,prev_cursor,max(0,offset-COMMENTS_PER_PAGE),new_history)})
+            nav.append(self._btn(f"← {self.strings('prev_page')}",callback=self._comments_cb,args=(msg_id,prev_cursor,max(0,offset-COMMENTS_PER_PAGE),new_history)))
         if next_cursor:
-            nav.append({"text":f"{self.strings('next_page')} {self._emoji('right_arrow',False)}","callback":self._comments_cb,"args":(msg_id,next_cursor,shown_to,history+(cursor,))})
+            nav.append(self._btn(f"{self.strings('next_page')} →",callback=self._comments_cb,args=(msg_id,next_cursor,shown_to,history+(cursor,))))
         btns=[]
         if nav:btns.append(nav)
-        extra=[]
+        jump=[]
         if offset>0:
-            extra.append({"text":f"{self._emoji('back_arrow',False)} {self.strings('to_start')}","callback":self._comments_cb,"args":(msg_id,None,0,())})
+            jump.append(self._btn(f"« {self.strings('to_start')}",callback=self._comments_cb,args=(msg_id,None,0,())))
         if next_cursor:
-            extra.append({"text":f"{self.strings('to_end')} {self._emoji('right_arrow',False)}","callback":self._comments_end_cb,"args":(msg_id,next_cursor,shown_to,history+(cursor,))})
-        extra.append({"text":f"{self._emoji('back_arrow',False)} {self.strings('back_to_results')}","callback":self._return_cb,"args":(msg_id,)})
-        btns.append(extra)
-        await call.edit(text=txt,reply_markup=btns)
+            jump.append(self._btn(f"{self.strings('to_end')} »",callback=self._comments_end_cb,args=(msg_id,next_cursor,shown_to,history+(cursor,))))
+        if jump:btns.append(jump)
+        btns.append([self._btn(f"← {self.strings('back_to_results')}",callback=self._return_cb,args=(msg_id,))])
+        await self._edit_form(call,txt,btns,rich_text=rich_txt)
 
     async def _delete_comment_cb(self,call,msg_id:int,comment_id:str):
         try:
@@ -1141,7 +1491,7 @@ class VirusTotalMod(loader.Module):
             item_id=d.get('vt_url','').rstrip('/').split('/')[-1]
             self._comments_cache.pop((scan_type,item_id,None),None)
         txt=f"{self._emoji('trash')} <b>{self.strings('comment_deleted')}</b>"
-        await call.edit(text=txt,reply_markup=None)
+        await self._edit_form(call,txt,None)
 
     async def _comments_cb(self,call,msg_id:int,cursor:Optional[str]=None,offset:int=0,history:tuple=()):
         if msg_id in self._comments_inflight:
@@ -1218,25 +1568,102 @@ class VirusTotalMod(loader.Module):
 
     async def _return_cb(self,call,msg_id:int):
         if msg_id in self._result_cache:
-            t,vu,ts=self._result_cache[msg_id]
+            cached=self._result_cache[msg_id]
+            t,vu,ts=cached[0],cached[1],cached[2]
+            rt=cached[3] if len(cached)>3 else None
             if time.time()-ts<self._cache_ttl:
                 d=self._db.get(__name__,f"result_{msg_id}")
                 st=d.get('scan_type','') if d else ''
-                return await call.edit(text=t,reply_markup=self._result_buttons(vu,msg_id,st))
+                if rt is None and d:rt=d.get('rich_text')
+                return await self._edit_form(call,t,self._result_buttons(vu,msg_id,st),rich_text=rt)
         d=self._db.get(__name__,f"result_{msg_id}")
         if not d:return await call.answer(self.strings('error').format('Result expired'),show_alert=True) or await call.delete()
-        self._result_cache[msg_id]=(d['text'],d['vt_url'],time.time())
-        await call.edit(text=d['text'],reply_markup=self._result_buttons(d['vt_url'],msg_id,d.get('scan_type','')))
+        rt=d.get('rich_text')
+        self._result_cache[msg_id]=(d['text'],d['vt_url'],time.time(),rt)
+        await self._edit_form(call,d['text'],self._result_buttons(d['vt_url'],msg_id,d.get('scan_type','')),rich_text=rt)
 
-    async def _write_review_input(self,call,query:str,msg_id:int):
+    def _clear_pending_review(self,msg_id:Optional[int]=None,chat_id:Optional[int]=None):
+        if chat_id is not None:
+            self._pending_reviews.pop(chat_id,None)
+        if msg_id is not None:
+            for k in [k for k,v in self._pending_reviews.items() if v.get('msg_id')==msg_id]:
+                self._pending_reviews.pop(k,None)
+
+    async def _review_prompt_cb(self,call,msg_id:int):
+        d=self._db.get(__name__,f"result_{msg_id}")
+        if not d:
+            return await call.answer(self.strings('error').format('Result expired'),show_alert=True)
+        chat_id=d.get('chat_id') or getattr(call,'chat_id',None)
+        self._clear_pending_review(msg_id=msg_id,chat_id=chat_id)
+        self._pending_reviews[chat_id]={'msg_id':msg_id,'call':call,'ts':time.time()}
+        scan_type=d.get('scan_type','')
+        item_name=html.escape(str(d.get('name') or ''))
+        lbl_map={'file':('file',self.strings('file')),'ip':('globe',self.strings('ip_address')),'domain':('globe',self.strings('domain')),'url':('url',self.strings('url'))}
+        em_key,lbl=lbl_map.get(scan_type,('file',self.strings('file')))
+        t=(
+            f"<b>{self._emoji('comment')} {self.strings('review_prompt')}</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━\n"
+            f"{self._emoji(em_key)} <b>{lbl}:</b> <code>{item_name}</code>\n\n"
+            f"<i>{self.strings('review_send_hint')}</i>"
+        )
+        rich_t=(
+            f"<p><b>{self._emoji('comment')} {self.strings('review_prompt')}</b><br>━━━━━━━━━━━━━━━━━━━</p>\n"
+            f"<table bordered><tr><td>{self._emoji(em_key)} <b>{lbl}</b></td><td><code>{item_name}</code></td></tr></table>\n"
+            f"<p><i>{self.strings('review_send_hint')}</i></p>"
+        )
+        btns=[[self._btn(self.strings('cancel'),icon='cancel',callback=self._cancel_review_cb,args=(msg_id,))]]
+        await self._edit_form(call,t,btns,rich_text=rich_t)
+        try:await call.answer()
+        except Exception:pass
+
+    async def _cancel_review_cb(self,call,msg_id:int):
+        self._clear_pending_review(msg_id=msg_id,chat_id=getattr(call,'chat_id',None))
+        await self._return_cb(call,msg_id)
+        try:await call.answer()
+        except Exception:pass
+
+    async def watcher(self,message):
+        if not self._pending_reviews:return
+        if not getattr(message,'out',False):return
+        text=(getattr(message,'raw_text',None) or getattr(message,'text',None) or '').strip()
+        if not text:return
+        chat_id=getattr(message,'chat_id',None)
+        pending=self._pending_reviews.get(chat_id)
+        pending_key=chat_id
+        if pending is None and None in self._pending_reviews:
+            pending=self._pending_reviews.get(None)
+            pending_key=None
+        if not pending:return
+        if time.time()-pending['ts']>180:
+            self._pending_reviews.pop(pending_key,None)
+            return
+        prefix=self.get_prefix() if hasattr(self,'get_prefix') else '.'
+        if (prefix and text.startswith(prefix)) or text.startswith('/'):
+            self._pending_reviews.pop(pending_key,None)
+            return
+        self._pending_reviews.pop(pending_key,None)
+        try:await message.delete()
+        except Exception:pass
+        call=pending.get('call')
+        msg_id=pending['msg_id']
+        if call is not None:
+            try:await self._edit_form(call,f"<b>{self._emoji('progress')} {self.strings('review_posting')}</b>",None)
+            except Exception:pass
+        await self._write_review_input(call,text,msg_id,restore_call=True,fallback_chat_id=chat_id)
+
+    async def _write_review_input(self,call,query:str,msg_id:int,restore_call:bool=False,fallback_chat_id=None):
         text=(query or '').strip()
         d=self._db.get(__name__,f"result_{msg_id}")
         if not d:
-            try:await call.answer(self.strings('error').format('Result expired'),show_alert=True)
-            except Exception:pass
+            if call is not None:
+                try:await call.answer(self.strings('error').format('Result expired'),show_alert=True)
+                except Exception:pass
             return
-        chat_id=d.get('chat_id')
+        chat_id=d.get('chat_id') or fallback_chat_id
         if not text:
+            if restore_call and call is not None:
+                try:await self._return_cb(call,msg_id)
+                except Exception:pass
             if chat_id and self._client:
                 try:await self._client.send_message(chat_id,f"<b>{self.strings('review_empty')}</b>",parse_mode='html')
                 except Exception:pass
@@ -1269,10 +1696,13 @@ class VirusTotalMod(loader.Module):
             reason=re.sub(r'</?(?:b|code)>','',reason).split('.')[0].strip()
             msg=f"{self._emoji('error')} <b>{self.strings('review_failed').format(name)}</b> — {reason}"
             comment_id=None
+        if restore_call and call is not None:
+            try:await self._return_cb(call,msg_id)
+            except Exception:pass
         if chat_id and self._client:
             if comment_id:
                 try:
-                    await self.inline.form(text=msg,message=chat_id,reply_markup=[[{"text":f"{self._emoji('trash',False)} {self.strings('delete_short')}","callback":self._delete_own_review_cb,"args":(msg_id,comment_id)}]],ttl=300)
+                    await self._send_form(msg,chat_id,[[self._btn(self.strings('delete_short'),icon='trash',style='danger',callback=self._delete_own_review_cb,args=(msg_id,comment_id))]],ttl=300)
                 except Exception:
                     try:await self._client.send_message(chat_id,msg,parse_mode='html')
                     except Exception:pass
@@ -1309,7 +1739,7 @@ class VirusTotalMod(loader.Module):
                     f"{self.strings('try_hash_search')}"
                 )
                 async def _large_file_search_cb(call):
-                    await call.edit(text=f"<b>{self._emoji('downloading')} {self.strings('downloading_for_hash')}</b>")
+                    await self._edit_form(call,f"<b>{self._emoji('downloading')} {self.strings('downloading_for_hash')}</b>",None)
                     s=time.time()
                     try:
                         import io
@@ -1319,21 +1749,21 @@ class VirusTotalMod(loader.Module):
                         buf.seek(0)
                         fh=hashlib.sha256(buf.read()).hexdigest()
                         del buf
-                        await call.edit(text=f"<b>{self._emoji('check')} {self.strings('checking_cache')}</b>")
+                        await self._edit_form(call,f"<b>{self._emoji('check')} {self.strings('checking_cache')}</b>",None)
                         try:
                             if ex:=await self.get_file_report(fh):
-                                return await self._show_results(call,fh,ex,'file',name=fname,scan_time=int(time.time()-s),file_size=sz,is_hash=True)
+                                return await self._show_results(call,fh,ex,'file',name=fname,scan_time=int(time.time()-s),file_size=sz,is_hash=True,chat_id=chat_id)
                         except Exception as e:
                             et=await self._handle_error(e,"check_cache")
-                            return await call.edit(text=et)
-                        await call.edit(text=f"<b>{self._emoji('forbidden')} {self.strings('size_limit')}\n\n🔍 {self.strings('not_in_vt_db')}</b>")
+                            return await self._edit_form(call,et,None)
+                        await self._edit_form(call,f"<b>{self._emoji('forbidden')} {self.strings('size_limit')}\n\n🔍 {self.strings('not_in_vt_db')}</b>",None)
                     except Exception as e:
                         et=await self._handle_error(e,"large_file_hash")
-                        return await call.edit(text=et)
-                return await self.inline.form(
-                    text=txt,
-                    message=message,
-                    reply_markup=[[{"text":self.strings('search_in_vt'),"callback":_large_file_search_cb}]],
+                        return await self._edit_form(call,et,None)
+                return await self._send_form(
+                    txt,
+                    message,
+                    [[self._btn(self.strings('search_in_vt'),icon='check',style='primary',callback=_large_file_search_cb)]],
                     ttl=120
                 )
             m=await utils.answer(message,f"<b>{self._emoji('downloading')} {self.strings('downloading')}</b>")
@@ -1575,11 +2005,11 @@ class VirusTotalMod(loader.Module):
     async def _upd_force_cb(self,call):
         try:await call.answer()
         except Exception as e:logger.debug("Failed to respond to the update callback: %s",e)
-        try:await call.edit(f"{self._emoji('refresh')} <b>{self.strings('upd_downloading')}</b>")
+        try:await self._edit_form(call,f"{self._emoji('refresh')} <b>{self.strings('upd_downloading')}</b>",None)
         except Exception as e:logger.debug("Failed to update the update-form text: %s",e)
         ok=await self._safe_install_update()
         text=f"{self._emoji('success')} <b>{self.strings('upd_done')}</b>"if ok else f"{self._emoji('error')} <b>{self.strings('upd_fail')}</b>"
-        try:await call.edit(text)
+        try:await self._edit_form(call,text,None)
         except Exception as e:logger.debug("Failed to show the update result: %s",e)
 
     async def _upd_cancel_cb(self,call):
@@ -1604,7 +2034,7 @@ class VirusTotalMod(loader.Module):
                 return await m.edit(f"{self._emoji('error')} <b>{self.strings('upd_fetch_fail')}</b>")
             if not differs:
                 try:
-                    await self.inline.form(text=f"{self._emoji('success')} <b>{self.strings('upd_none_force')}</b>",message=m,reply_markup=[[{"text":self.strings('upd_force_btn'),"callback":self._upd_force_cb},{"text":self.strings('upd_cancel_btn'),"callback":self._upd_cancel_cb}]])
+                    await self._send_form(f"{self._emoji('success')} <b>{self.strings('upd_none_force')}</b>",m,[[self._btn(self.strings('upd_force_btn'),icon='refresh',style='primary',callback=self._upd_force_cb),self._btn(self.strings('upd_cancel_btn'),icon='cancel',callback=self._upd_cancel_cb)]])
                 except Exception:
                     await m.edit(f"{self._emoji('success')} <b>{self.strings('upd_none')}</b>")
                 return

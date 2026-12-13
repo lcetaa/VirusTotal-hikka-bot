@@ -8,7 +8,7 @@
 # meta banner: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_banner.png
 # meta pic: https://raw.githubusercontent.com/lcetaa/VirusTotal-hikka-bot/refs/heads/main/meta_pic.png
 
-__version__ = (2, 1, 1) #rich UI, inline buttons and custom emojis
+__version__ = (2, 1, 1) #rich UI, inline buttons and custom emojis and fix update
 
 # ░█░░░█▀▀░█▀▀░▀█▀░█▀█
 # ░█░░░█░░░█▀▀░░█░░█▀█
@@ -2013,6 +2013,13 @@ class VirusTotalMod(loader.Module):
         except Exception as e:logger.debug("Failed to show the update result: %s",e)
 
     async def _upd_cancel_cb(self,call):
+        try:await call.answer()
+        except Exception:pass
+        try:
+            await self._edit_form(call,f"{self._emoji('success')} <b>{self.strings('upd_none')}</b>",None)
+            return
+        except Exception as e:
+            logger.debug("Failed to edit cancelled update form: %s",e)
         try:await call.delete()
         except Exception as e:logger.debug("Failed to close the update form: %s",e)
 
